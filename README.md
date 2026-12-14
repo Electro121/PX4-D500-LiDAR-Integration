@@ -1,145 +1,228 @@
-# D500 LiDAR → ESP32 → PX4 Collision Prevention
+# PX4 D500 LiDAR Collision Prevention
 
-A cheap spinning LiDAR helps a PX4 drone stop before it hits a wall.
+An ESP32-based bridge that connects the Waveshare D500 LiDAR to a Pixhawk 6C running PX4. It allows PX4 to use LiDAR distance measurements for onboard collision prevention.
 
-## Demo video
+## Demonstration
 
-[![Click to watch the demo on YouTube](media/demo/demo-drone-at-wall.jpg)](https://www.youtube.com/watch?v=Vxe_acjURg4)
+[![Watch the demonstration](media/demo/demo-drone-at-wall.jpg)](https://www.youtube.com/watch?v=Vxe_acjURg4)
 
-▶️ [Watch on YouTube](https://www.youtube.com/watch?v=Vxe_acjURg4) (local copy: [`media/demo/demo-video.mp4`](media/demo/demo-video.mp4))
+[Watch the demonstration on YouTube](https://www.youtube.com/watch?v=Vxe_acjURg4)
 
-The pilot works the sticks while the drone hovers in front of a fabric wall. It holds its distance instead of flying into the wall.
+The video shows the drone hovering in front of a fabric wall while the pilot controls it using the RC transmitter. As the drone approaches the wall, PX4 Collision Prevention limits its movement to maintain a safe distance.
+
+A local copy of the video is available at `media/demo/demo-video.mp4`.
 
 ---
 
 ## How it works
 
-![How it works](docs/figures/how-it-works.png)
+![System overview](docs/figures/how-it-works.png)
 
-The **D500 LiDAR** spins and measures the distance to everything around the drone. An **ESP32** reads that data, works out the closest obstacle in each direction, and sends it to the **Pixhawk 6C** as a standard MAVLink message. PX4's built-in **Collision Prevention** then stops the drone before it gets too close.
+The system uses three main components:
 
-All the code is one Arduino sketch: [`firmware/d500_px4_bridge/d500_px4_bridge.ino`](firmware/d500_px4_bridge/d500_px4_bridge.ino).
+- **Waveshare D500 LiDAR:** Scans the surroundings and measures obstacle distances.
+- **ESP32 DevKit V1:** Receives LiDAR data, processes the measurements, and forwards them to the flight controller.
+- **Pixhawk 6C:** Receives the distance information through MAVLink and passes it to PX4's built-in Collision Prevention feature.
 
----
+The ESP32 converts the LiDAR measurements into MAVLink distance sensor messages. PX4 then uses this information to limit movement towards nearby obstacles.
 
-## What you need
+The bridge firmware is written as an Arduino sketch:
 
-<table>
-<tr>
-<td align="center" width="25%"><img src="hardware/images/waveshare-d500-lidar.png" height="150"><br><b>Waveshare D500 LiDAR</b><br>5 V, 230400 baud</td>
-<td align="center" width="25%"><img src="hardware/images/esp32-devkit-v1-pinout.png" height="150"><br><b>ESP32 DevKit V1</b><br>runs the bridge code</td>
-<td align="center" width="25%"><img src="hardware/images/pixhawk-6c-ports.png" height="150"><br><b>Pixhawk 6C</b><br>running PX4</td>
-<td align="center" width="25%">🔋<br><b>5 V BEC</b><br>powers the LiDAR and the ESP32</td>
-</tr>
-</table>
-
-You'll also need jumper wires, the D500's 4-pin cable, one 6-pin Pixhawk TELEM cable and a USB cable for the ESP32.
+`firmware/d500_px4_bridge/d500_px4_bridge.ino`
 
 ---
 
-## Wiring
+## Hardware
 
-![Wiring diagram](docs/figures/wiring-diagram.png)
+The project uses the following components:
 
-| Wire | From | To |
+| Component | Purpose |
+|---|---|
+| Waveshare D500 LiDAR | Measures surrounding obstacle distances |
+| ESP32 DevKit V1 | Processes and forwards LiDAR data |
+| Pixhawk 6C | Runs PX4 and handles collision prevention |
+| 5 V BEC | Supplies power to the LiDAR and ESP32 |
+
+Additional items:
+- D500 4-pin cable
+- Pixhawk 6-pin TELEM cable
+- Jumper wires
+- USB cable for ESP32 programming
+
+---
+
+## Hardware connections
+
+![Hardware wiring diagram](docs/figures/wiring-diagram.png)
+
+The ESP32 acts as the communication bridge between the LiDAR and Pixhawk.
+
+| Signal | From | To |
 |---|---|---|
-| 🟢 LiDAR data | D500 pin 1 **Tx** | ESP32 **RX2** (GPIO16) |
-| 🔵 MAVLink | ESP32 **D19** (GPIO19) | Pixhawk TELEM2 pin 3 **RX** |
-| 🟠 optional | Pixhawk TELEM2 pin 2 **TX** | ESP32 **D18** (GPIO18) |
-| 🔴 5 V | BEC +5 V | D500 pin 4 and ESP32 **VIN** |
-| ⚫ Ground | BEC GND | D500 pin 3, ESP32 GND and TELEM2 pin 6 |
+| LiDAR UART TX | D500 pin 1 (TX) | ESP32 RX2 (GPIO16) |
+| MAVLink UART TX | ESP32 GPIO19 | Pixhawk TELEM2 pin 3 (RX) |
+| MAVLink UART RX (optional) | Pixhawk TELEM2 pin 2 (TX) | ESP32 GPIO18 |
+| 5 V power | BEC +5 V | D500 pin 4 and ESP32 VIN |
+| Ground | BEC GND | D500 pin 3, ESP32 GND and TELEM2 pin 6 |
 
-Leave the D500 **PWM** pin and the Pixhawk's TELEM **+5 V** pin unconnected.
+Leave the D500 PWM pin and Pixhawk TELEM +5 V pin disconnected.
 
-> The code doesn't say which TELEM port to use. TELEM1, TELEM2 and TELEM3 use the same pins, so the wiring is identical. Just set PX4 to whichever port you plug into.
+The firmware does not require a specific TELEM port. The wiring shown uses TELEM2, but another supported TELEM port can be used with the corresponding PX4 serial-port configuration.
 
-Step-by-step assembly: [docs/hardware-connections.md](docs/hardware-connections.md)
+For detailed wiring instructions, see [Hardware Connections](docs/hardware-connections.md).
 
 ---
 
-## Quick start
+## Firmware setup
 
-**1. Upload the code**
+### Requirements
 
-- Install the Arduino IDE and the **esp32 by Espressif** board package.
-- Open `firmware/d500_px4_bridge/d500_px4_bridge.ino`.
-- Select the board **ESP32 Dev Module** and click **Upload**.
+- Arduino IDE
+- ESP32 board package by Espressif
+- ESP32 DevKit V1
+- Waveshare D500 LiDAR
+- Pixhawk 6C running PX4
 
-**2. Set up PX4** (QGroundControl → Parameters)
+### Uploading the firmware
+
+1. Install the Arduino IDE.
+2. Install the ESP32 board package from Espressif.
+3. Open the following sketch:
+
+   `firmware/d500_px4_bridge/d500_px4_bridge.ino`
+
+4. Select **ESP32 Dev Module** as the target board.
+5. Connect the ESP32 through USB.
+6. Compile and upload the firmware.
+
+For additional details, see [Build and Upload](docs/build-and-upload.md).
+
+---
+
+## PX4 configuration
+
+Open QGroundControl and configure the relevant PX4 parameters.
+
+The following example uses TELEM2:
 
 | Parameter | Value |
 |---|---|
-| `MAV_1_CONFIG` | `TELEM 2` |
-| `SER_TEL2_BAUD` | `115200` |
-| `MAV_SYS_ID` | `1` |
-| `CP_DIST` | stopping distance in metres (any positive number turns it on) |
-| `MPC_POS_MODE` | `Acceleration based` |
+| `MAV_1_CONFIG` | TELEM 2 |
+| `SER_TEL2_BAUD` | 115200 |
+| `MAV_SYS_ID` | 1 |
+| `CP_DIST` | Set to a positive stopping distance in metres |
+| `MPC_POS_MODE` | Acceleration based |
 
-Reboot the Pixhawk afterwards.
+After changing the parameters, reboot the flight controller.
 
-**3. Check it on the bench** (props off). Open the Serial Monitor at 115200. You should see a line like this every second:
+Make sure the selected TELEM port and baud rate match the physical connection and ESP32 firmware configuration.
 
-```
+For a complete explanation of these parameters, see [PX4 Setup](docs/px4-setup.md).
+
+---
+
+## Checking the system
+
+Before connecting propellers or attempting a flight, check the communication on the bench.
+
+Open the Arduino Serial Monitor and set the baud rate to **115200**.
+
+A typical output looks like this:
+
+```text
 pkts ok=4521 crcErr=0 scans=97 | F=143 R=1201 B=65535 L=88
 ```
 
-`F`, `R`, `B` and `L` are the distances in cm to the front, right, back and left. `1201` means clear and `65535` means no data. Hold a box in front of the drone and `F` should drop.
+The output provides a quick overview of the incoming LiDAR data:
 
-**4. Fly** in **Position** mode. Collision Prevention only works in that mode.
+| Field | Description |
+|---|---|
+| `pkts` | Number of successfully received packets |
+| `crcErr` | Number of packet CRC errors |
+| `scans` | Number of completed scans |
+| `F` | Front distance (cm) |
+| `R` | Right distance (cm) |
+| `B` | Back distance (cm) |
+| `L` | Left distance (cm) |
 
-More detail: [build and upload](docs/build-and-upload.md) · [PX4 setup](docs/px4-setup.md) · [testing](docs/testing.md)
+A reading of `1201` indicates clear space, while `65535` indicates that no valid distance measurement is available.
+
+You can place an object in front of the LiDAR and check whether the corresponding distance reading changes.
+
+Additional testing instructions are available in [Testing](docs/testing.md).
 
 ---
 
-## Settings you might change
+## Firmware configuration
 
-These are at the top of the sketch:
+Some settings can be adjusted directly at the beginning of the Arduino sketch.
 
-| Setting | Default | Change it if… |
+| Setting | Default | Description |
 |---|---|---|
-| `MOUNT_OFFSET_DEG` | `0.0` | the LiDAR's front isn't pointing at the drone's nose |
-| `FLIP_DIRECTION` | `false` | left and right come out swapped |
-| `MIN_RANGE_CM` | `20` | the LiDAR is seeing the drone's own arms or props |
-| `PIX_BAUD` | `115200` | you want a different baud. It must match `SER_TELx_BAUD` |
+| `MOUNT_OFFSET_DEG` | `0.0` | Adjusts the LiDAR's mounting orientation |
+| `FLIP_DIRECTION` | `false` | Reverses the direction mapping if left and right are swapped |
+| `MIN_RANGE_CM` | `20` | Minimum accepted measurement distance |
+| `PIX_BAUD` | `115200` | UART baud rate used for Pixhawk communication |
+
+The Pixhawk serial baud rate must match the `PIX_BAUD` setting.
 
 ---
 
-## Something not working?
+## Troubleshooting
 
-| Problem | Check |
+| Problem | Things to check |
 |---|---|
-| `ok=0` | D500 Tx goes to **RX2**, the LiDAR is spinning, the grounds are joined |
-| `crcErr` keeps rising | the ground wire and wire length |
-| PX4 sees nothing | D19 goes to the **RX** pin (pin 3), the baud is 115200, `MAV_1_CONFIG` points at the right port |
-| Drone ignores the walls | you're in Position mode and `CP_DIST` is positive |
-| Upload stuck at "Connecting…" | hold the **BOOT** button |
+| `ok=0` | Check the D500 TX connection to ESP32 GPIO16, LiDAR power, and common ground. |
+| CRC errors keep increasing | Check the ground connection, wiring quality, and cable length. |
+| PX4 does not receive data | Check the ESP32 TX connection to the Pixhawk RX pin, baud rate, and serial-port configuration. |
+| Collision Prevention does not respond | Check that PX4 is receiving valid distance measurements, Collision Prevention is configured, and the vehicle is in a supported flight mode. |
+| ESP32 remains stuck at "Connecting..." during upload | Hold the ESP32 BOOT button while starting the upload. |
 
-Full list: [docs/troubleshooting.md](docs/troubleshooting.md)
+More troubleshooting information is available in [Troubleshooting](docs/troubleshooting.md).
 
 ---
 
-## Learn more
+## Project structure
 
-| Doc | What's in it |
+```text
+PX4-D500-LiDAR-Integration/
+│
+├── firmware/
+│   └── d500_px4_bridge/
+│       └── d500_px4_bridge.ino
+│
+├── docs/
+│   ├── figures/
+│   ├── build-and-upload.md
+│   ├── firmware-explained.md
+│   ├── hardware-connections.md
+│   ├── px4-setup.md
+│   ├── testing.md
+│   └── troubleshooting.md
+│
+├── hardware/
+│   ├── images/
+│   └── README.md
+│
+├── media/
+│   └── demo/
+│
+└── tools/
+    └── host_test/
+```
+
+## Additional documentation
+
+| Document | Description |
 |---|---|
-| [How the firmware works](docs/firmware-explained.md) | Each part of the code explained in plain words |
-| [Hardware connections](docs/hardware-connections.md) | Pin sources, assembly steps, common mistakes |
-| [Build and upload](docs/build-and-upload.md) | Arduino IDE and arduino-cli steps |
-| [PX4 setup](docs/px4-setup.md) | All parameters and how to check PX4 is getting data |
-| [Testing](docs/testing.md) | Bench, PX4 and flight tests |
-| [Hardware reference](hardware/README.md) | Specs and pinouts for each board |
-| [Host test](tools/host_test/README.md) | Runs the sketch on a PC with fake LiDAR data |
+| [Firmware Explanation](docs/firmware-explained.md) | Overview of the firmware and its main functions |
+| [Hardware Connections](docs/hardware-connections.md) | Wiring details and hardware connections |
+| [Build and Upload](docs/build-and-upload.md) | Instructions for compiling and uploading the firmware |
+| [PX4 Setup](docs/px4-setup.md) | PX4 parameters and serial-port configuration |
+| [Testing](docs/testing.md) | Bench testing and flight testing |
+| [Hardware Reference](hardware/README.md) | Hardware specifications and pinout references |
+| [Host Test](tools/host_test/README.md) | Testing the firmware on a computer using simulated LiDAR data |
 
-## Folders
+Hardware reference images belong to their respective creators, including Waveshare and Holybro.
 
-```
-firmware/d500_px4_bridge/   the Arduino sketch + MAVLink library (unchanged original code)
-docs/                       guides and figures
-hardware/                   board photos and specs
-media/demo/                 demo video and stills
-tools/host_test/            PC test for the sketch
-```
-
-## Credits
-
-MAVLink headers come from [mavlink/c_library_v2](https://github.com/mavlink/c_library_v2) (MIT licence). The board images belong to Waveshare, Holybro and the DevKit pinout's author. No licence has been chosen for this project's own code yet.
+No license has currently been selected for the original project code.

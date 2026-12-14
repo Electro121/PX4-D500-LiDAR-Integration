@@ -1,4 +1,5 @@
 // d500_px4_bridge.ino
+// Developed by electro121
 // LDROBOT D500 -> ESP32 -> PX4 (OBSTACLE_DISTANCE) for Collision Prevention
 //
 // Needs the MAVLink C headers: clone https://github.com/mavlink/c_library_v2
@@ -19,22 +20,21 @@ const uint32_t LIDAR_BAUD = 230400;
 
 #define PIX_RX_PIN 18
 #define PIX_TX_PIN 19
-const uint32_t PIX_BAUD = 115200;   // must match SER_TELx_BAUD on PX4
+const uint32_t PIX_BAUD = 115200;
 
-// Angle of the lidar's zero mark, measured clockwise (seen from above) from the drone's nose.
+
 const float MOUNT_OFFSET_DEG = 0.0f;
-// Set true if left/right come out swapped on the bench test.
+
 const bool FLIP_DIRECTION = false;
 
-// Range limits in cm. Readings outside are treated as "no obstacle".
-// MIN also masks the drone's own props/frame if they show up in the scan.
+
 const uint16_t MIN_RANGE_CM = 20;
 const uint16_t MAX_RANGE_CM = 1200;
 
-// If no full scan for this long, tell PX4 "unknown" in every sector.
+
 const uint32_t STALE_MS = 500;
 
-const uint8_t MAV_SYS = 1;                       // match MAV_SYS_ID on PX4
+const uint8_t MAV_SYS = 1;                
 const uint8_t MAV_COMP = MAV_COMP_ID_ONBOARD_COMPUTER;
 // ----------------------------------------
 

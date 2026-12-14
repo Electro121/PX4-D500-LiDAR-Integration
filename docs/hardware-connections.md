@@ -4,7 +4,7 @@ This page explains how to wire the D500 LiDAR, the ESP32 DevKit V1 and the Pixha
 
 ![Wiring diagram](figures/wiring-diagram.png)
 
-Vector version: [`figures/wiring-diagram.svg`](figures/wiring-diagram.svg)
+The wires are drawn on the real board images. The dots on the ESP32 sit on the actual pins used.
 
 ## Where the pin numbers come from
 
@@ -41,7 +41,7 @@ Vector version: [`figures/wiring-diagram.svg`](figures/wiring-diagram.svg)
 
 ## Things that still need confirming
 
-These can't be checked from the code or documents supplied with the project, so the diagram marks them in amber:
+These can't be checked from the code or the documents supplied with the project:
 
 1. **Which TELEM port.** The code only says `PIX_BAUD` "must match SER_TELx_BAUD on PX4". On the Pixhawk 6C, TELEM1, TELEM2 and TELEM3 all have VCC/TX/RX/GND on pins 1/2/3/6, so the wiring is the same for any of them. What matters is that the PX4 parameters in [px4-setup.md](px4-setup.md) match the port you use.
 2. **The 5 V BEC.** Model, current rating and what feeds it (normally the flight battery) aren't documented. It must supply about 290 mA for the D500 plus whatever the ESP32 draws, with some headroom.

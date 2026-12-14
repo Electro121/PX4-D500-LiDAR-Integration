@@ -86,6 +86,8 @@ Serial data is just a stream of bytes, so the code needs a way to find where eac
 
 1. If `FLIP_DIRECTION` is set, the angle becomes `360 − angle`.
 2. `MOUNT_OFFSET_DEG` is added, and the result is wrapped into 0–360°.
+![72 slots around the drone](figures/obstacle-sectors.svg)
+
 3. The slot number is `(angle + 2.5) / 5`, rounded down, wrapped to 0–71. Adding half a slot first means **slot 0 is centred on the nose** (−2.5° to +2.5°), slot 18 on the right, slot 36 behind and slot 54 on the left.
 4. The slot is marked as seen.
 5. The distance is converted to cm. If it's 0, under `MIN_RANGE_CM` or over `MAX_RANGE_CM`, it is ignored. Otherwise it's kept if it is closer than what the slot already has.
